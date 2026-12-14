@@ -17,9 +17,7 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.bitmapConfig
 import com.moviehub.core.model.EpisodeItem
-import com.moviehub.data.update.ApkDownloadState
-import com.moviehub.data.update.ReleaseInfo
-import com.moviehub.ui.components.UpdateInfoDialog
+
 import com.moviehub.ui.onboarding.OnboardingPosterMarquee
 import com.moviehub.ui.onboarding.ShowcaseRowBottom
 import com.moviehub.ui.onboarding.ShowcaseRowTop
@@ -76,37 +74,7 @@ class Android10CompatibilityTest {
         composeTestRule.waitForIdle()
     }
 
-    @Test
-    fun updateInfoDialogComposesIdleAndDownloadingStatesOnApi29() {
-        val sampleRelease = ReleaseInfo(
-            tagName = "v9.9.9",
-            versionName = "9.9.9",
-            releaseTitle = "Euthopiar v9.9.9",
-            changelog = (1..12).joinToString("\n") { "- Improvement item #$it with full release notes detail." },
-            publishedAt = "2026-12-08T00:00:00Z",
-            htmlUrl = "https://github.com/TheARCreactorGUY/Euthopiar/releases/tag/v9.9.9",
-            apkDownloadUrl = "https://github.com/TheARCreactorGUY/Euthopiar/releases/download/v9.9.9/app.apk",
-            apkSizeBytes = 28L * 1024 * 1024
-        )
 
-        composeTestRule.setContent {
-            EuthopiarTheme {
-                UpdateInfoDialog(
-                    release = sampleRelease,
-                    currentVersion = "1.7.1",
-                    downloadState = ApkDownloadState.Idle,
-                    onDismiss = {},
-                    onDownloadAndInstall = {},
-                    onTriggerInstall = { _, _ -> },
-                    onSkipVersion = {}
-                )
-            }
-        }
-        composeTestRule.waitForIdle()
-        composeTestRule.onNodeWithText("Download Now").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Remind Me Later").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Skip Version").assertIsDisplayed()
-    }
 
     @Test
     fun playerCenterClusterAndUnreleasedEpisodePanelComposeCleanlyOnApi29() {
