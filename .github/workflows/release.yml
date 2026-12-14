@@ -1,31 +1,107 @@
-name: Movie Hub CI Release Check (Manual)
+name: Movie Hub Release & Update Manifest
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g., v1.0.1)"
+        required: true
+      force_update:
+        description: "Mark this release as mandatory (isForceUpdate)"
+        required: false
+        default: "false"
+        type: boolean
+
+permissions:
+  contents: write
 
 jobs:
-  verify-compile:
-    name: Verify Clean Open-Source Compile
+  release:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Repository
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
-          java-version: '17'
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
 
-      - name: Setup Gradle Cache
-        uses: gradle/actions/setup-gradle@v3
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-      - name: Grant Execute Permission for Gradlew
+      - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Verify Unit Tests Pass
-        run: ./gradlew testDebugUnitTest --no-daemon
+      - name: Decode signing keystore
+        if: ${{ secrets.SIGNING_KEYSTORE_BASE64 != '' }}
+        run: |
+          echo "${{ secrets.SIGNING_KEYSTORE_BASE64 }}" | base64 --decode > app/release-keystore.jks
 
-      - name: Verify Clean Release Compile
-        run: ./gradlew assembleRelease --no-daemon
+      - name: Build Release APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Extract APK metadata and SHA-256
+        id: apk_meta
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ]; then
+            echo "No release APK found"
+            exit 1
+          fi
+          APK_NAME="MovieHub-${{ github.event.inputs.tag }}.apk"
+          cp "$APK_PATH" "$APK_NAME"
+          APK_SIZE=$(stat -c%s "$APK_NAME")
+          SHA256=$(sha256sum "$APK_NAME" | awk '{print $1}')
+
+          AAPT2=$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)
+          BADGING=$("$AAPT2" dump badging "$APK_NAME")
+          VERSION_NAME=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          VERSION_CODE=$(echo "$BADGING" | sed -n "s/.*versionCode='\([^']*\)'.*/\1/p")
+
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
+          echo "apk_size=$APK_SIZE" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+
+      - name: Create GitHub Release and upload APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag }}
+          name: Movie Hub ${{ github.event.inputs.tag }}
+          files: ${{ steps.apk_meta.outputs.apk_name }}
+          generate_release_notes: true
+
+      - name: Update update/manifest.json and commit to main
+        run: |
+          DOWNLOAD_URL="https://github.com/divyanshupandey0/MOVIE-HUB-APP/releases/download/${{ github.event.inputs.tag }}/${{ steps.apk_meta.outputs.apk_name }}"
+          RELEASE_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          python3 - << 'EOF'
+          import json
+          with open("update/manifest.json", "r") as f:
+              data = json.load(f)
+          data["versionName"] = "${{ steps.apk_meta.outputs.version_name }}"
+          data["versionCode"] = int("${{ steps.apk_meta.outputs.version_code }}")
+          data["apkDownloadUrl"] = "${DOWNLOAD_URL}"
+          data["apkFileName"] = "${{ steps.apk_meta.outputs.apk_name }}"
+          data["apkSize"] = int("${{ steps.apk_meta.outputs.apk_size }}")
+          data["sha256"] = "${{ steps.apk_meta.outputs.sha256 }}"
+          data["releaseDate"] = "${RELEASE_DATE}"
+          data["isUpdateAvailable"] = True
+          data["isForceUpdate"] = "${{ github.event.inputs.force_update }}" == "true"
+          with open("update/manifest.json", "w") as f:
+              json.dump(data, f, indent=2)
+              f.write("\n")
+          EOF
+          git config user.name "Divyanshu Panday"
+          git config user.email "pandaydivyanshu345@gmail.com"
+          git add update/manifest.json
+          git commit -m "chore(release): update manifest for ${{ github.event.inputs.tag }}"
+          git push origin main

@@ -1,0 +1,17 @@
+{
+  "appName": "MOVIE HUB",
+  "packageName": "com.moviehub",
+  "versionName": "1.0.0",
+  "versionCode": 1,
+  "minimumSupportedVersionCode": 1,
+  "latestReleaseUrl": "https://github.com/divyanshupandey0/MOVIE-HUB-APP/releases/latest",
+  "apkDownloadUrl": "",
+  "apkFileName": "",
+  "apkSize": 0,
+  "sha256": "",
+  "releaseDate": "",
+  "releaseNotes": [],
+  "isUpdateAvailable": false,
+  "isForceUpdate": false,
+  "minimumSdkVersion": 26
+}

@@ -81,6 +81,9 @@ import com.moviehub.ui.components.TopTenRow
 import com.moviehub.ui.components.DonationReminderDialog
 import com.moviehub.data.common.DonationConfig
 import com.moviehub.data.preferences.PreferencesRepository
+import com.moviehub.data.update.AppUpdateManager
+import com.moviehub.data.update.UpdateCheckResult
+import com.moviehub.ui.components.UpdateDialog
 
 import kotlinx.coroutines.flow.first
 import com.moviehub.ui.navigation.ObserveScrollForNavbar
@@ -136,6 +139,16 @@ fun HomeScreen(
     var watchlistSheetMedia by remember { mutableStateOf<MediaItem?>(null) }
 
     val preferencesRepository = remember(context) { PreferencesRepository.getInstance(context) }
+    val appUpdateManager = remember(context) { AppUpdateManager.getInstance(context) }
+    val updateCheckResult by appUpdateManager.updateState.collectAsState()
+    val apkDownloadState by appUpdateManager.downloadState.collectAsState()
+    val updateDismissedThisSession by appUpdateManager.dialogDismissedThisSession.collectAsState()
+
+    LaunchedEffect(Unit) {
+        if (updateCheckResult is UpdateCheckResult.Idle) {
+            appUpdateManager.checkForUpdates(forceManual = false)
+        }
+    }
     var showDonationDialog by remember { mutableStateOf(false) }
 
     // Notify AppLaunchCoordinator when Home catalog data is ready for dynamic early release
@@ -967,6 +980,19 @@ fun HomeScreen(
                 onDismiss = { showDonationDialog = false }
             )
         }
+    }
+
+    val availableUpdate = updateCheckResult as? UpdateCheckResult.UpdateAvailable
+    if (availableUpdate != null && (!updateDismissedThisSession || availableUpdate.isMandatory)) {
+        UpdateDialog(
+            manifest = availableUpdate.manifest,
+            currentVersion = availableUpdate.currentVersion,
+            isMandatory = availableUpdate.isMandatory,
+            downloadState = apkDownloadState,
+            onUpdateNow = { appUpdateManager.startDownloadAndInstall(availableUpdate.manifest) },
+            onInstallReady = { path -> appUpdateManager.triggerInstall(path) },
+            onDismiss = { appUpdateManager.dismissForSession() }
+        )
     }
 } // Close outer Box
 } // Close CompositionLocalProvider
