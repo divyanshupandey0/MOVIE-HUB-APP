@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -160,7 +161,7 @@ fun AboutSettingsPage(
                     )
 
                     Text(
-                        text = "Creator & Developer: AYUSH",
+                        text = "Creator & Developer: Divyanshu Panday",
                         style = AppTypography.bodySmall.copy(
                             color = EuthopiarColors.TextWhite54
                         )
@@ -186,22 +187,82 @@ fun AboutSettingsPage(
             }
         }
 
-        // Section 1: Application & Legal
-        OpenSettingsSectionHeader(title = "Application & Legal")
+        // Section 1: App Updates
+        val appUpdateManager = remember(context) { com.moviehub.data.update.AppUpdateManager.getInstance(context) }
+        val updateState by appUpdateManager.updateState.collectAsState()
+        val downloadState by appUpdateManager.downloadState.collectAsState()
+        val (installedVerName, installedVerCode) = remember(context) { appUpdateManager.getInstalledVersionInfo() }
+        var showUpdateDialog by remember { mutableStateOf(false) }
+
+        OpenSettingsSectionHeader(title = "App Updates")
+
+        val statusText = when (val s = updateState) {
+            is com.moviehub.data.update.UpdateCheckResult.Idle -> "Tap Check for Updates to verify"
+            is com.moviehub.data.update.UpdateCheckResult.Checking -> "Checking GitHub for updates..."
+            is com.moviehub.data.update.UpdateCheckResult.UpToDate -> "You're using the latest version."
+            is com.moviehub.data.update.UpdateCheckResult.UpdateAvailable -> "New version available: v${s.manifest.versionName}"
+            is com.moviehub.data.update.UpdateCheckResult.Error -> s.message
+            else -> ""
+        }
+        val latestVerText = when (val s = updateState) {
+            is com.moviehub.data.update.UpdateCheckResult.UpdateAvailable -> "v${s.manifest.versionName} (Code ${s.manifest.versionCode})"
+            is com.moviehub.data.update.UpdateCheckResult.UpToDate -> "v${s.currentVersion} (Code ${s.currentCode})"
+            else -> "—"
+        }
+        val lastCheckedMs = when (val s = updateState) {
+            is com.moviehub.data.update.UpdateCheckResult.UpToDate -> s.checkedAtMs
+            is com.moviehub.data.update.UpdateCheckResult.UpdateAvailable -> s.checkedAtMs
+            is com.moviehub.data.update.UpdateCheckResult.Error -> s.checkedAtMs
+            else -> 0L
+        }
+        val lastCheckedText = remember(lastCheckedMs) {
+            if (lastCheckedMs <= 0L) "Never"
+            else java.text.SimpleDateFormat("MMM d, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(lastCheckedMs))
+        }
 
         OpenSettingsRow(
-            title = "Application Updates",
-            subtitle = "Check for newer releases and view changelog",
-            onClick = { onNavigateToUpdates?.invoke() },
+            title = "Current Version: v$installedVerName (Code $installedVerCode)",
+            subtitle = "Latest: $latestVerText • Last checked: $lastCheckedText\n$statusText",
+            onClick = { appUpdateManager.checkForUpdates(forceManual = true) },
             trailingContent = {
-                Icon(
-                    imageVector = Icons.Outlined.ChevronRight,
-                    contentDescription = null,
-                    tint = SettingsTokens.TextWhite42,
-                    modifier = Modifier.size(16.dp)
+                Text(
+                    text = if (updateState is com.moviehub.data.update.UpdateCheckResult.Checking) "Checking..." else "Check",
+                    color = Color(0xFFE50914),
+                    style = AppTypography.labelMedium
                 )
             }
         )
+
+        val available = updateState as? com.moviehub.data.update.UpdateCheckResult.UpdateAvailable
+        if (available != null) {
+            OpenSettingsRow(
+                title = "Update Now (v${available.manifest.versionName})",
+                subtitle = if (available.isMandatory) "Mandatory update required" else "Tap to download and install",
+                onClick = { showUpdateDialog = true },
+                trailingContent = {
+                    Text(
+                        text = "Update Now",
+                        color = Color(0xFFE50914),
+                        style = AppTypography.labelMedium
+                    )
+                }
+            )
+        }
+
+        if (showUpdateDialog && available != null) {
+            com.moviehub.ui.components.UpdateDialog(
+                manifest = available.manifest,
+                currentVersion = available.currentVersion,
+                isMandatory = available.isMandatory,
+                downloadState = downloadState,
+                onUpdateNow = { appUpdateManager.startDownloadAndInstall(available.manifest) },
+                onInstallReady = { path -> appUpdateManager.triggerInstall(path) },
+                onDismiss = { showUpdateDialog = false }
+            )
+        }
+
+        // Section 2: Application & Legal
+        OpenSettingsSectionHeader(title = "Application & Legal")
 
         OpenSettingsRow(
             title = "Open-Source Licenses",

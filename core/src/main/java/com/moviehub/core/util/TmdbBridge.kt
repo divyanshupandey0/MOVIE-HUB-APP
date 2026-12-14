@@ -1515,6 +1515,7 @@ object TmdbBridge {
                     val backdropUrl = backdropPath?.let { "https://image.tmdb.org/t/p/w1280$it" }
                     val ratingStr = voteAverage?.let { String.format(Locale.US, "%.1f", it) }
 
+                    if (!ReleaseDateFilter.isReleased(releaseDate)) continue
                     val relStatus = resolveReleaseStatus(id, type == MediaType.TV_SERIES || type == MediaType.ANIME, releaseDate, null)
                     items.add(
                         MediaItem(
@@ -1601,6 +1602,7 @@ object TmdbBridge {
                     val backdropUrl = backdropPath?.let { "https://image.tmdb.org/t/p/w1280$it" }
                     val ratingStr = voteAverage?.let { String.format(Locale.US, "%.1f", it) }
 
+                    if (!ReleaseDateFilter.isReleased(releaseDate)) continue
                     val relStatus = resolveReleaseStatus(id, isTv, releaseDate, null)
                     items.add(
                         MediaItem(
@@ -2961,7 +2963,7 @@ object TmdbBridge {
                     val vote = obj["vote_average"]?.jsonPrimitive?.doubleOrNull
 
                     val relStatus = resolveReleaseStatus(id, isTv, dateStr, feedForcedStatus)
-                    if (url.contains("/trending/") && relStatus == ReleaseStatus.UPCOMING) {
+                    if (feedForcedStatus != ReleaseStatus.UPCOMING && !ReleaseDateFilter.isReleased(dateStr)) {
                         continue
                     }
                     items.add(
@@ -3172,9 +3174,11 @@ object TmdbBridge {
         apiKey: String
     ): List<FeedDef> {
         return if (preset == ContentRegionPreset.GLOBAL) {
+            val ninetyDaysAgoStr = java.time.LocalDate.now().minusDays(90).toString()
             listOf(
                 FeedDef("Trending Today", appendApiKey("$BASE_URL/trending/all/day", apiKey), resolveLogos = false, eyebrow = "SPOTLIGHT", subtitle = "Top trending titles today"),
                 FeedDef("Trending Movies", appendApiKey("$BASE_URL/trending/movie/week", apiKey), resolveLogos = false, eyebrow = "MOVIES", subtitle = "Most popular movies this week"),
+                FeedDef("RECENT RELEASE MOVIES", appendApiKey("$BASE_URL/discover/movie?sort_by=primary_release_date.desc&primary_release_date.gte=$ninetyDaysAgoStr&primary_release_date.lte=$todayStr&vote_count.gte=5", apiKey), resolveLogos = false, eyebrow = "GLOBAL RELEASES", subtitle = "Recently released movies worldwide"),
                 FeedDef("Popular Movies", appendApiKey("$BASE_URL/movie/popular", apiKey), resolveLogos = false, eyebrow = "POPULAR", subtitle = "Global box office hits"),
                 FeedDef("Popular TV Shows", appendApiKey("$BASE_URL/tv/popular", apiKey), resolveLogos = false, eyebrow = "SERIES", subtitle = "Top television & web series"),
                 FeedDef("Top Rated Movies", appendApiKey("$BASE_URL/movie/top_rated", apiKey), resolveLogos = false, eyebrow = "TOP RATED", subtitle = "Highest rated by audiences"),

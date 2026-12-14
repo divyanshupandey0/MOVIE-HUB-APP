@@ -3353,7 +3353,7 @@ class PlayerViewModel(
             .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
             .setPreferredVideoMimeType(null)
         if (!userDefaultQuality.equals("Auto", ignoreCase = true) && sortPrefHeight > 0) {
-            trackParamsBuilder.setMaxVideoSize(Int.MAX_VALUE, sortPrefHeight)
+            trackParamsBuilder.setMaxVideoSize(1920, sortPrefHeight.coerceAtMost(1080))
         } else {
             trackParamsBuilder.clearVideoSizeConstraints()
         }
@@ -3557,19 +3557,11 @@ class PlayerViewModel(
 
         if (detectedAudio.size > 1) {
             val prefLang = userPreferredAudioLanguage
-            val preferredTrack = if (prefLang != null) {
-                detectedAudio.firstOrNull { opt ->
-                    !opt.isAuto && (
-                        opt.language?.equals(prefLang, ignoreCase = true) == true ||
-                        opt.isoCode.equals(prefLang, ignoreCase = true)
-                    )
-                }
-            } else {
-                // Strict Hindi-first audio priority when no explicit user override is active
-                detectedAudio.firstOrNull { opt ->
-                    !opt.isAuto && isHindiAudioCode(opt.language, opt.isoCode)
-                }
-            }
+            val preferredTrack = AudioTrackSelectionHelper.pickPreferredAudioTrack(
+                tracks = detectedAudio,
+                userPreferredLanguage = prefLang,
+                originalLanguage = null
+            )
 
             val activeSelected = preferredTrack ?: _uiState.value.selectedAudioTrack
             val effectiveSelected = if (activeSelected.id in detectedAudio.map { a -> a.id }) {
@@ -4597,7 +4589,7 @@ class PlayerViewModel(
             player.trackSelectionParameters = player.trackSelectionParameters
                 .buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_VIDEO)
-                .setMaxVideoSize(Int.MAX_VALUE, targetHeight)
+                .setMaxVideoSize(1920, targetHeight.coerceAtMost(1080))
                 .setMinVideoSize(0, (targetHeight - 100).coerceAtLeast(0))
                 .build()
             updateMediaFormatInfo()

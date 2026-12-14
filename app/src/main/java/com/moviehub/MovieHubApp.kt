@@ -55,6 +55,10 @@ class MovieHubApp : Application(), SingletonImageLoader.Factory {
         com.moviehub.core.addons.AddonRepository.getInstance(this)
         com.moviehub.core.p2p.P2pStreamingEngine.initialize(this)
         com.moviehub.core.p2p.P2pSettingsRepository.initialize(this)
+        com.moviehub.core.streams.SourceActivationManager.initializeAll(
+            p2pReady = true,
+            plavioHdConfigured = false
+        )
         com.moviehub.core.browser.HeadlessWebResolver.getInstance(this)
         com.moviehub.data.tv.TvCompanionManager.getInstance(this)
 
