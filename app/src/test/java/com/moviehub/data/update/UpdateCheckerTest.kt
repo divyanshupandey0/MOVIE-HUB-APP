@@ -14,7 +14,7 @@ class UpdateCheckerTest {
         isUpdateAvailable: Boolean = true,
         isForceUpdate: Boolean = false,
         minimumSupportedVersionCode: Int = 1,
-        apkDownloadUrl: String = "https://github.com/divyanshupandey0/MOVIE-HUB-APP/releases/download/v1.0.1/MovieHub-v1.0.1.apk",
+        apkDownloadUrl: String = "https://github.com/divyanshupandey0/MOVIE-HUB-APP/releases/download/v1.0.1/MOVIE-HUB-v1.0.1.apk",
         minimumSdkVersion: Int = 26
     ) = UpdateManifest(
         versionName = versionName,

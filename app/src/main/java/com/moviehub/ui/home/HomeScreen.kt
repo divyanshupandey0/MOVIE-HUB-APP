@@ -1,4 +1,4 @@
-package com.moviehub.ui.home
+﻿package com.moviehub.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -999,53 +999,44 @@ fun HomeScreen(
 } // Close fun HomeScreen
 
 /**
- * Deduplicates content cards across the Top 10 row and the first [maxRowsToFilter] catalog rows.
- * Prevents prominent repetitive cards while leaving subsequent/genre rows untouched.
+ * Removes duplicate content from the Top 10 row and first catalog rows.
+ * Uses media type + normalized ID to identify duplicate content.
  */
 private fun deduplicateProminentRows(
     topTenItems: List<MediaItem>,
     rows: List<CatalogRow>,
     maxRowsToFilter: Int = 3
 ): List<CatalogRow> {
-    if (rows.isEmpty()) return rows
+    if (rows.isEmpty() || maxRowsToFilter <= 0) return rows
 
-    val seenIds = HashSet<String>()
-    val seenNormalizedTitles = HashSet<String>()
+    val seenContentKeys = HashSet<String>()
 
-    fun normTitle(t: String): String = t.lowercase().filter { it.isLetterOrDigit() }
-    fun normId(id: String): String = id.trim().removePrefix("movie_").removePrefix("tv_")
+    fun normalizeId(id: String): String {
+        return id.trim()
+            .removePrefix("movie_")
+            .removePrefix("tv_")
+            .lowercase()
+    }
 
-    for (item in topTenItems) {
-        val cleanId = normId(item.id)
-        if (cleanId.isNotEmpty()) seenIds.add(cleanId)
-        val cleanTitle = normTitle(item.title)
-        if (cleanTitle.isNotEmpty()) seenNormalizedTitles.add(cleanTitle)
+    fun contentKey(item: MediaItem): String {
+        val id = normalizeId(item.id)
+        return if (id.isBlank()) "" else "${item.type.name}:$id"
+    }
+
+    topTenItems.forEach { item ->
+        val key = contentKey(item)
+        if (key.isNotBlank()) seenContentKeys.add(key)
     }
 
     return rows.mapIndexed { index, row ->
-        if (index < maxRowsToFilter) {
-            val uniqueItems = row.items.filter { item ->
-                val cleanId = normId(item.id)
-                val cleanTitle = normTitle(item.title)
-
-                val isDuplicate = (cleanId.isNotEmpty() && cleanId in seenIds) ||
-                        (cleanTitle.isNotEmpty() && cleanTitle in seenNormalizedTitles)
-
-                if (!isDuplicate) {
-                    if (cleanId.isNotEmpty()) seenIds.add(cleanId)
-                    if (cleanTitle.isNotEmpty()) seenNormalizedTitles.add(cleanTitle)
-                    true
-                } else {
-                    false
-                }
-            }
-            if (uniqueItems.size >= 3) {
-                row.copy(items = uniqueItems)
-            } else {
-                row
-            }
-        } else {
+        if (index >= maxRowsToFilter) {
             row
+        } else {
+            val uniqueItems = row.items.filter { item ->
+                val key = contentKey(item)
+                if (key.isBlank()) true else seenContentKeys.add(key)
+            }
+            row.copy(items = uniqueItems)
         }
     }
 }

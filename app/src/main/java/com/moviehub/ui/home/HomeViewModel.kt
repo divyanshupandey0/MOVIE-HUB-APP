@@ -318,11 +318,24 @@ class HomeViewModel(
 
     private fun updateSuccessState() {
         if (rawCatalogRows.isEmpty()) return
-        val rowsMap = computedTabs.associateWith { tab -> filterRowsForTab(tab, rawCatalogRows) }
-        val filtered = rowsMap[_selectedTab.value] ?: filterRowsForTab(_selectedTab.value, rawCatalogRows)
+        val safeRows = rawCatalogRows.map { row ->
+            if (row.title.contains("Upcoming", ignoreCase = true)) {
+                row
+            } else {
+                row.copy(items = row.items.filter { item ->
+                    item.releaseStatus != com.moviehub.core.model.ReleaseStatus.UPCOMING &&
+                        com.moviehub.core.util.ReleaseDateFilter.isReleased(item.releaseDate)
+                })
+            }
+        }.filter { it.items.isNotEmpty() }
+        val rowsMap = computedTabs.associateWith { tab -> filterRowsForTab(tab, safeRows) }
+        val filtered = rowsMap[_selectedTab.value] ?: filterRowsForTab(_selectedTab.value, safeRows)
         _uiState.value = HomeUiState.Success(
-            heroItems = rawHeroItems,
-            catalogRows = rawCatalogRows,
+            heroItems = rawHeroItems.filter { item ->
+                item.releaseStatus != com.moviehub.core.model.ReleaseStatus.UPCOMING &&
+                    com.moviehub.core.util.ReleaseDateFilter.isReleased(item.releaseDate)
+            },
+            catalogRows = safeRows,
             availableTabs = computedTabs,
             filteredRows = filtered,
             rowsByTab = rowsMap

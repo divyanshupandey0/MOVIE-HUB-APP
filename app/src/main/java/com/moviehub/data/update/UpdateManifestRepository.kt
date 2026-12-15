@@ -113,7 +113,7 @@ class UpdateManifestRepository(
                         appName = "MOVIE HUB",
                         packageName = UpdateChecker.EXPECTED_PACKAGE,
                         versionName = versionName,
-                        versionCode = 2,
+                        versionCode = 3,
                         apkDownloadUrl = apkUrl,
                         apkFileName = apkName,
                         apkSize = apkSize,
