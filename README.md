@@ -1,6 +1,5 @@
 <div align="center">
 
-<img src="docs/images/movie-hub-logo.png" alt="Movie Hub Logo" width="140" />
 
 # **MOVIE HUB**
 
@@ -35,11 +34,8 @@ Get the latest signed release directly from GitHub Releases:
 
 | Home | Search | Movie Details |
 | :---: | :---: | :---: |
-| <img src="docs/images/home.png" alt="Home Screen" width="240" /> | <img src="docs/images/search.png" alt="Search Screen" width="240" /> | <img src="docs/images/movie-details.png" alt="Movie Details" width="240" /> |
+| <img src="docs/images/home.png" alt="Home Screen" width="240" /> | <img src="docs/images/search.png" alt="Search Screen" width="240" /> | 
 
-| Video Player | Library | Profile & Settings |
-| :---: | :---: | :---: |
-| <img src="docs/images/player.png" alt="Video Player" width="240" /> | <img src="docs/images/library.png" alt="Library" width="240" /> | <img src="docs/images/profile.png" alt="Profile & Settings" width="240" /> |
 
 </div>
 
