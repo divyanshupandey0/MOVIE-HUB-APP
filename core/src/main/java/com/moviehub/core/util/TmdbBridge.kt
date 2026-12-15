@@ -678,7 +678,10 @@ object TmdbBridge {
         }
         val today = java.time.LocalDate.now()
 
-        if (parsedDate != null && parsedDate.isAfter(today)) {
+        if (parsedDate == null) {
+            return if (feedForcedStatus == ReleaseStatus.UPCOMING) ReleaseStatus.UPCOMING else ReleaseStatus.RELEASED
+        }
+        if (parsedDate.isAfter(today)) {
             return ReleaseStatus.UPCOMING
         }
         if (feedForcedStatus == ReleaseStatus.UPCOMING) {
@@ -2426,8 +2429,20 @@ object TmdbBridge {
                     }
                 }
 
-                // Release Year: Movies = theatrical premiere year; TV = canonical first_air_date premiere year!
-                val initialDate = root["release_date"]?.jsonPrimitive?.contentOrNull
+                val rdResults = if (!isTv) root["release_dates"]?.jsonObject?.get("results")?.jsonArray else null
+                val indianTheatricalDate = rdResults
+                    ?.firstOrNull { it.jsonObject["iso_3166_1"]?.jsonPrimitive?.contentOrNull == "IN" }
+                    ?.jsonObject?.get("release_dates")?.jsonArray
+                    ?.filter { entry ->
+                        val t = entry.jsonObject["type"]?.jsonPrimitive?.intOrNull
+                        t == 3 || t == 2
+                    }
+                    ?.mapNotNull { it.jsonObject["release_date"]?.jsonPrimitive?.contentOrNull?.take(10) }
+                    ?.minOrNull()
+
+                // Release Year: Movies = Indian theatrical premiere year when available; TV = canonical first_air_date premiere year!
+                val initialDate = indianTheatricalDate
+                    ?: root["release_date"]?.jsonPrimitive?.contentOrNull
                     ?: root["first_air_date"]?.jsonPrimitive?.contentOrNull
                 val premiereYear = initialDate?.take(4)?.toIntOrNull()
                 val year = premiereYear

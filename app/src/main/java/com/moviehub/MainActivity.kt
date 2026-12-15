@@ -195,7 +195,7 @@ class MainActivity : ComponentActivity() {
                     AppNavHost(registry = PluginRegistry.Default)
 
                     if (showSplash) {
-                        AppIgnitionSequence(
+                        com.moviehub.ui.splash.MovieHubSplashScreen(
                             onIgnitionFinished = {
                                 hasShownSplashInProcess = true
                                 showSplash = false

@@ -24,8 +24,10 @@ object AudioTrackSelectionHelper {
         }
     }
 
-    fun isHindi(language: String?, isoCode: String?): Boolean {
-        return normalizeIso639(language) == "hi" || normalizeIso639(isoCode) == "hi"
+    fun isHindi(language: String?, isoCode: String?, label: String? = null): Boolean {
+        return normalizeIso639(language) == "hi" ||
+            normalizeIso639(isoCode) == "hi" ||
+            (label?.contains("hindi", ignoreCase = true) == true)
     }
 
     fun matchesLanguage(track: AudioTrackOption, targetIso: String): Boolean {
@@ -46,7 +48,7 @@ object AudioTrackSelectionHelper {
             candidates.firstOrNull { matchesLanguage(it, userPreferredLanguage) }?.let { return it }
         }
 
-        candidates.firstOrNull { isHindi(it.language, it.isoCode) }?.let { return it }
+        candidates.firstOrNull { isHindi(it.language, it.isoCode, it.label) }?.let { return it }
 
         if (!originalLanguage.isNullOrBlank()) {
             candidates.firstOrNull { matchesLanguage(it, originalLanguage) }?.let { return it }

@@ -3354,6 +3354,12 @@ class PlayerViewModel(
             .setPreferredVideoMimeType(null)
         if (!userDefaultQuality.equals("Auto", ignoreCase = true) && sortPrefHeight > 0) {
             trackParamsBuilder.setMaxVideoSize(1920, sortPrefHeight.coerceAtMost(1080))
+            val prefAudio = userPreferredAudioLanguage
+            if (prefAudio != null) {
+                trackParamsBuilder.setPreferredAudioLanguage(prefAudio)
+            } else {
+                trackParamsBuilder.setPreferredAudioLanguages("hi", "hin")
+            }
         } else {
             trackParamsBuilder.clearVideoSizeConstraints()
         }

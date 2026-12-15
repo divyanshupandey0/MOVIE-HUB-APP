@@ -161,7 +161,7 @@ fun AboutSettingsPage(
                     )
 
                     Text(
-                        text = "Creator & Developer: Divyanshu Panday",
+                        text = "Creator & Developer: AYUSH",
                         style = AppTypography.bodySmall.copy(
                             color = EuthopiarColors.TextWhite54
                         )
