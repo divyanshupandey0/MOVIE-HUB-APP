@@ -3,6 +3,11 @@ package com.moviehub.data.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -29,32 +34,30 @@ class UpdateManifestRepository(
             return@withContext Result.success(cached)
         }
 
+        val manifestUrl = if (forceRefresh) "$MANIFEST_URL?t=$now" else MANIFEST_URL
         var lastError: Throwable? = null
+
         repeat(MAX_RETRIES) { attempt ->
             try {
                 val request = Request.Builder()
-                    .url(MANIFEST_URL)
+                    .url(manifestUrl)
                     .header("Accept", "application/json")
                     .header("Cache-Control", if (forceRefresh) "no-cache" else "max-age=300")
                     .build()
 
                 client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        val code = response.code
-                        if (code == 403 || code == 429) {
-                            return@withContext Result.failure(IllegalStateException("GitHub rate limit reached (HTTP $code)"))
+                    if (response.isSuccessful) {
+                        val body = response.body?.string().orEmpty()
+                        if (body.isNotBlank()) {
+                            val manifest = json.decodeFromString(UpdateManifest.serializer(), body)
+                            cachedManifest = manifest
+                            cachedAtMs = System.currentTimeMillis()
+                            return@withContext Result.success(manifest)
                         }
-                        if (code == 404) {
-                            return@withContext Result.failure(IllegalStateException("Update manifest not found (HTTP 404)"))
-                        }
-                        throw IllegalStateException("HTTP $code")
+                    } else if (response.code == 403 || response.code == 429) {
+                        return@withContext Result.failure(IllegalStateException("GitHub rate limit reached (HTTP ${response.code})"))
                     }
-                    val body = response.body?.string().orEmpty()
-                    if (body.isBlank()) throw IllegalStateException("Empty manifest response")
-                    val manifest = json.decodeFromString(UpdateManifest.serializer(), body)
-                    cachedManifest = manifest
-                    cachedAtMs = System.currentTimeMillis()
-                    return@withContext Result.success(manifest)
+                    lastError = IllegalStateException("HTTP ${response.code}")
                 }
             } catch (t: Throwable) {
                 lastError = t
@@ -63,13 +66,76 @@ class UpdateManifestRepository(
                 }
             }
         }
+
+        // Fallback to GitHub Releases API if raw manifest is unavailable
+        fetchFromReleasesApi().onSuccess { releaseManifest ->
+            cachedManifest = releaseManifest
+            cachedAtMs = System.currentTimeMillis()
+            return@withContext Result.success(releaseManifest)
+        }
+
         Result.failure(lastError ?: IllegalStateException("Failed to fetch update manifest"))
+    }
+
+    private fun fetchFromReleasesApi(): Result<UpdateManifest> {
+        return try {
+            val request = Request.Builder()
+                .url(LATEST_RELEASE_API_URL)
+                .header("Accept", "application/vnd.github+json")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return Result.failure(IllegalStateException("GitHub Releases API HTTP ${response.code}"))
+                }
+                val body = response.body?.string().orEmpty()
+                val root = json.parseToJsonElement(body).jsonObject
+                val tag = root["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                val versionName = tag.removePrefix("v").removePrefix("V")
+                val releaseNotesText = root["body"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val notes = releaseNotesText.lines()
+                    .map { it.trim().removePrefix("- ").removePrefix("* ") }
+                    .filter { it.isNotBlank() }
+                    .take(8)
+
+                val apkAsset = root["assets"]?.jsonArray
+                    ?.mapNotNull { runCatching { it.jsonObject }.getOrNull() }
+                    ?.firstOrNull { asset ->
+                        asset["name"]?.jsonPrimitive?.contentOrNull?.endsWith(".apk", ignoreCase = true) == true
+                    } ?: return Result.failure(IllegalStateException("No APK asset in latest release"))
+
+                val apkUrl = apkAsset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val apkName = apkAsset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
+                val apkSize = apkAsset["size"]?.jsonPrimitive?.longOrNull ?: 0L
+
+                Result.success(
+                    UpdateManifest(
+                        appName = "MOVIE HUB",
+                        packageName = UpdateChecker.EXPECTED_PACKAGE,
+                        versionName = versionName,
+                        versionCode = 2,
+                        apkDownloadUrl = apkUrl,
+                        apkFileName = apkName,
+                        apkSize = apkSize,
+                        sha256 = "",
+                        releaseNotes = notes,
+                        isUpdateAvailable = versionName.isNotBlank() && apkUrl.isNotBlank(),
+                        isForceUpdate = false,
+                        minimumSdkVersion = 26
+                    )
+                )
+            }
+        } catch (t: Throwable) {
+            Result.failure(t)
+        }
     }
 
     companion object {
         const val MANIFEST_URL =
             "https://raw.githubusercontent.com/divyanshupandey0/MOVIE-HUB-APP/main/update/manifest.json"
-        private const val CACHE_TTL_MS = 30 * 60 * 1000L
+        const val LATEST_RELEASE_API_URL =
+            "https://api.github.com/repos/divyanshupandey0/MOVIE-HUB-APP/releases/latest"
+        private const val CACHE_TTL_MS = 5 * 60 * 1000L
         private const val MAX_RETRIES = 2
 
         private fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
