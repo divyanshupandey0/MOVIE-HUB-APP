@@ -3,6 +3,7 @@ package com.moviehub.data.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -34,9 +35,43 @@ class UpdateManifestRepository(
             return@withContext Result.success(cached)
         }
 
+        // Always check live GitHub Releases API first so published releases are never masked by a stale manifest.json
+        val apiResult = fetchFromReleasesApi()
+        val rawResult = fetchFromRawManifest(forceRefresh, now)
+
+        val apiManifest = apiResult.getOrNull()
+        val rawManifest = rawResult.getOrNull()
+
+        val chosen = when {
+            apiManifest != null && rawManifest != null -> {
+                val cmp = UpdateChecker.compareVersions(apiManifest.versionName, rawManifest.versionName)
+                if (cmp > 0) {
+                    apiManifest
+                } else if (cmp == 0 && rawManifest.apkDownloadUrl == apiManifest.apkDownloadUrl) {
+                    rawManifest
+                } else {
+                    apiManifest
+                }
+            }
+            apiManifest != null -> apiManifest
+            rawManifest != null -> rawManifest
+            else -> null
+        }
+
+        if (chosen != null) {
+            cachedManifest = chosen
+            cachedAtMs = System.currentTimeMillis()
+            return@withContext Result.success(chosen)
+        }
+
+        val err = apiResult.exceptionOrNull() ?: rawResult.exceptionOrNull()
+            ?: IllegalStateException("Failed to check for updates")
+        Result.failure(err)
+    }
+
+    private suspend fun fetchFromRawManifest(forceRefresh: Boolean, now: Long): Result<UpdateManifest> {
         val manifestUrl = if (forceRefresh) "$MANIFEST_URL?t=$now" else MANIFEST_URL
         var lastError: Throwable? = null
-
         repeat(MAX_RETRIES) { attempt ->
             try {
                 val request = Request.Builder()
@@ -49,15 +84,12 @@ class UpdateManifestRepository(
                     if (response.isSuccessful) {
                         val body = response.body?.string().orEmpty()
                         if (body.isNotBlank()) {
-                            val manifest = json.decodeFromString(UpdateManifest.serializer(), body)
-                            cachedManifest = manifest
-                            cachedAtMs = System.currentTimeMillis()
-                            return@withContext Result.success(manifest)
+                            return Result.success(json.decodeFromString(UpdateManifest.serializer(), body))
                         }
                     } else if (response.code == 403 || response.code == 429) {
-                        return@withContext Result.failure(IllegalStateException("GitHub rate limit reached (HTTP ${response.code})"))
+                        return Result.failure(IllegalStateException("GitHub rate limit reached (HTTP ${response.code})"))
                     }
-                    lastError = IllegalStateException("HTTP ${response.code}")
+                    lastError = IllegalStateException("Manifest HTTP ${response.code}")
                 }
             } catch (t: Throwable) {
                 lastError = t
@@ -66,15 +98,7 @@ class UpdateManifestRepository(
                 }
             }
         }
-
-        // Fallback to GitHub Releases API if raw manifest is unavailable
-        fetchFromReleasesApi().onSuccess { releaseManifest ->
-            cachedManifest = releaseManifest
-            cachedAtMs = System.currentTimeMillis()
-            return@withContext Result.success(releaseManifest)
-        }
-
-        Result.failure(lastError ?: IllegalStateException("Failed to fetch update manifest"))
+        return Result.failure(lastError ?: IllegalStateException("Failed to fetch update manifest"))
     }
 
     private fun fetchFromReleasesApi(): Result<UpdateManifest> {
@@ -85,11 +109,22 @@ class UpdateManifestRepository(
                 .build()
 
             client.newCall(request).execute().use { response ->
+                if (response.code == 403 || response.code == 429) {
+                    return Result.failure(IllegalStateException("GitHub API rate limit reached (HTTP ${response.code})"))
+                }
+                if (response.code == 404) {
+                    return Result.failure(IllegalStateException("No published release found on GitHub"))
+                }
                 if (!response.isSuccessful) {
                     return Result.failure(IllegalStateException("GitHub Releases API HTTP ${response.code}"))
                 }
                 val body = response.body?.string().orEmpty()
                 val root = json.parseToJsonElement(body).jsonObject
+                if (root["draft"]?.jsonPrimitive?.booleanOrNull == true ||
+                    root["prerelease"]?.jsonPrimitive?.booleanOrNull == true
+                ) {
+                    return Result.failure(IllegalStateException("Latest release is not a stable release"))
+                }
                 val tag = root["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
                 val versionName = tag.removePrefix("v").removePrefix("V")
                 val releaseNotesText = root["body"]?.jsonPrimitive?.contentOrNull.orEmpty()
@@ -98,11 +133,17 @@ class UpdateManifestRepository(
                     .filter { it.isNotBlank() }
                     .take(8)
 
-                val apkAsset = root["assets"]?.jsonArray
+                val apkAssets = root["assets"]?.jsonArray
                     ?.mapNotNull { runCatching { it.jsonObject }.getOrNull() }
-                    ?.firstOrNull { asset ->
+                    ?.filter { asset ->
                         asset["name"]?.jsonPrimitive?.contentOrNull?.endsWith(".apk", ignoreCase = true) == true
-                    } ?: return Result.failure(IllegalStateException("No APK asset in latest release"))
+                    }.orEmpty()
+
+                val apkAsset = apkAssets.firstOrNull { asset ->
+                    val name = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty().lowercase()
+                    !name.contains("arm64") && !name.contains("armeabi") && !name.contains("x86")
+                } ?: apkAssets.firstOrNull()
+                    ?: return Result.failure(IllegalStateException("No APK asset in latest release"))
 
                 val apkUrl = apkAsset["browser_download_url"]?.jsonPrimitive?.contentOrNull.orEmpty()
                 val apkName = apkAsset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
@@ -113,7 +154,7 @@ class UpdateManifestRepository(
                         appName = "MOVIE HUB",
                         packageName = UpdateChecker.EXPECTED_PACKAGE,
                         versionName = versionName,
-                        versionCode = 3,
+                        versionCode = 0,
                         apkDownloadUrl = apkUrl,
                         apkFileName = apkName,
                         apkSize = apkSize,

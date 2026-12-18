@@ -1503,6 +1503,18 @@ fun AppNavHost(
             }
 
             composable(
+                route = "settings/updates",
+                enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
+                exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },
+                popEnterTransition = { EuthopiarNavTransitions.lateralPopEnter(reduceMotion) },
+                popExitTransition = { EuthopiarNavTransitions.lateralPopExit(reduceMotion) }
+            ) {
+                com.moviehub.ui.settings.pages.AppUpdatesSettingsPage(
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            composable(
                 route = "settings/about",
                 enterTransition = { EuthopiarNavTransitions.lateralPushEnter(reduceMotion) },
                 exitTransition = { EuthopiarNavTransitions.lateralPushExit(reduceMotion) },

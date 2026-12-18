@@ -106,8 +106,22 @@ class ApkDownloadManager(
             @Suppress("DEPRECATION")
             pkgInfo.versionCode
         }
-        if (apkVersionCode != expectedVersionCode) {
+        val installedCode = runCatching {
+            val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(context.packageName, 0)
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) installed.longVersionCode.toInt()
+            else @Suppress("DEPRECATION") installed.versionCode
+        }.getOrDefault(0)
+
+        if (expectedVersionCode > 0 && apkVersionCode != expectedVersionCode) {
             throw SecurityException("APK versionCode mismatch: expected $expectedVersionCode, got $apkVersionCode")
+        }
+        if (apkVersionCode <= installedCode) {
+            throw SecurityException("Downloaded APK version ($apkVersionCode) is not newer than installed ($installedCode)")
         }
     }
 

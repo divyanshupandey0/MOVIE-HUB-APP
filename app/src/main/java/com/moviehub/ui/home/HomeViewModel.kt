@@ -446,6 +446,17 @@ class HomeViewModel(
         }
     }
 
+    fun clearAllContinueWatchingConfirmed() {
+        viewModelScope.launch {
+            _isContinueWatchingClearing.value = false
+            _keepContinueWatchingShelfAlive.value = false
+            _isContinueWatchingShelfCollapsed.value = false
+            _pendingClearContinueWatching.value = false
+            _continueWatchingRemovalStates.value = emptyMap()
+            libraryRepository.clearContinueWatching(null)
+        }
+    }
+
     fun requestRemoveFromContinueWatchingWithUndo(
         id: String,
         reduceMotion: Boolean = false,

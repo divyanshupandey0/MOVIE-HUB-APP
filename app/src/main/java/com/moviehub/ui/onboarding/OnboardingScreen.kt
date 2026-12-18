@@ -630,71 +630,77 @@ private fun OnboardingPage1Welcome(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .navigationBarsPadding(),
+            .background(Color.Black)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+            .adaptiveHorizontalSafePadding(baseStart = Dimens.spacing20, baseEnd = Dimens.spacing20, includeRailClearance = false),
     ) {
-        Spacer(modifier = Modifier.height(Dimens.spacing16))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = Dimens.spacing8),
+            horizontalArrangement = Arrangement.End
+        ) {
+            Text(
+                text = "Skip",
+                color = Color.White,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClick = onGetStarted)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
+        }
 
-        OnboardingPosterMarquee(
-            modifier = Modifier.fillMaxWidth(),
-            topRowItems = topRowPosters,
-            bottomRowItems = bottomRowPosters,
+        CinematicPosterCollage(
+            posters = (topRowPosters + bottomRowPosters).distinctBy { it.posterUrl },
             isLoading = isLoading,
-            isActive = isActive,
-            compact = windowDims.heightDp < 740.dp,
+            modifier = Modifier.weight(1f, fill = false)
         )
 
-        Box(
+        Spacer(modifier = Modifier.weight(1f))
+
+        Column(
             modifier = Modifier
-                .weight(1f)
+                .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .adaptiveHorizontalSafePadding(baseStart = Dimens.spacing20, baseEnd = Dimens.spacing20, includeRailClearance = false),
-            contentAlignment = Alignment.BottomCenter,
+                .padding(bottom = Dimens.spacing16),
         ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 480.dp)
-                    .fillMaxWidth()
-                    .padding(bottom = Dimens.spacing24),
+            OnboardingHeading()
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            PaginationDots(totalCount = 3, activeIndex = 0)
+
+            Spacer(modifier = Modifier.height(22.dp))
+
+            GoogleSignInButton(
+                isLoading = isSigningIn,
+                onClick = onGoogleSignIn
+            )
+
+            if (!signInError.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(Dimens.spacing8))
+                Text(
+                    text = signInError,
+                    style = AppGlassTypography.caption.copy(color = Color(0xFFA0A0A8)),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            GuestContinueButton(onClick = onGetStarted)
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
             ) {
-                Text(
-                    text = "Your private\ncinema.",
-                    style = headlineStyle,
-                    modifier = Modifier.semantics { heading() },
-                )
-
-                Spacer(modifier = Modifier.height(Dimens.spacing12))
-
-                Text(
-                    text = "Movies, series, and anime from all your sources, with automatic fallback when one goes down.",
-                    style = AppGlassTypography.body.copy(color = EuthopiarColors.TextWhite54),
-                    modifier = Modifier.widthIn(max = 280.dp),
-                )
-
-                Spacer(modifier = Modifier.height(Dimens.spacing24))
-
-                OnboardingGoogleSignInButton(
-                    isLoading = isSigningIn,
-                    onClick = onGoogleSignIn,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                if (!signInError.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(Dimens.spacing8))
-                    Text(
-                        text = signInError,
-                        style = AppGlassTypography.caption.copy(color = EuthopiarColors.DestructiveText),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(Dimens.spacing12))
-
-                OnboardingWhitePillButton(
-                    text = "Continue as Guest",
-                    onClick = onGetStarted,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                CircularNextButton(onClick = onGetStarted)
             }
         }
     }

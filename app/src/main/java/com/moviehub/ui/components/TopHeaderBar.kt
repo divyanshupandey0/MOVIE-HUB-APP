@@ -328,6 +328,7 @@ fun TopHeaderBar(
     registry: PluginRegistry = PluginRegistry.Default,
     modifier: Modifier = Modifier,
     isScrolled: Boolean = false,
+    visible: Boolean = true,
     scrollFraction: () -> Float = { if (isScrolled) 1f else 0f },
     hazeState: HazeState? = null,
     hasUpdateAvailable: Boolean = false,
@@ -362,7 +363,7 @@ fun TopHeaderBar(
 
     EuthopiarStickyHeaderBar(
         modifier = modifier,
-        visible = true,
+        visible = visible,
         glassFraction = scrollFraction,
         hazeState = hazeState,
         liquidBackdropController = liquidBackdropController,
@@ -458,38 +459,7 @@ fun TopHeaderBar(
                     }
                 }
 
-                val headerEntitlements = com.moviehub.data.gifts.LocalEntitlements.current
-                val hasCollectorLook = (activeProfile.avatarId.startsWith("gift:") &&
-                    headerEntitlements.hasCosmetic(com.moviehub.core.gifts.CosmeticSlot.AVATAR_PRESET, activeProfile.avatarId)) ||
-                    (activeProfile.equippedPixelBannerKey()?.let { key ->
-                        headerEntitlements.hasCosmetic(com.moviehub.core.gifts.CosmeticSlot.PIXEL_BANNER, key)
-                    } == true)
-
-                HeaderGlassActionButton(
-                    onClickLabel = "Profile: ${activeProfile.name}",
-                    onClick = { showProfileSheet = true },
-                    floatingOverArtwork = isButtonsFloatingOverArtwork,
-                    hazeState = hazeState,
-                    isAmoled = isAmoled,
-                    reduceMotion = reduceMotion,
-                    innerPadding = Dimens.spacing2
-                ) { pressProgress ->
-                    com.moviehub.ui.profile.ProfileAvatarImage(
-                        avatarId = activeProfile.avatarId,
-                        size = 36.dp,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .aspectRatio(1f)
-                            .liquidButtonIconMotion(
-                                pressProgress = pressProgress,
-                                scaleBoost = 0.05f,
-                                reduceMotion = reduceMotion
-                            ),
-                        borderColor = if (hasCollectorLook) GoldAccent.copy(alpha = 0.72f) else Color.Transparent,
-                        borderWidth = if (hasCollectorLook) 1.25.dp else 0.dp,
-                        contentDescription = "Profile: ${activeProfile.name}"
-                    )
-                }
+                // Profile avatar moved to bottom navigation bar
             }
         }
     }

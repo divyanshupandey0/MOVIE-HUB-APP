@@ -40,6 +40,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
@@ -801,57 +802,86 @@ private fun NavbarRow(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(if (isLiquidGlass && style == NavbarStyle.FLOATING) Dimens.spacing24 else 28.dp)
-                            .drawBehind {
-                                val sAlpha = iconShineAlpha.value
-                                if (sAlpha > 0.01f) {
-                                    val haloTint = if (isLiquidGlass) Color.White else Color(0xFFB8C6E4)
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            0.0f to haloTint.copy(alpha = sAlpha),
-                                            0.55f to haloTint.copy(alpha = sAlpha * 0.35f),
-                                            1.0f to Color.Transparent
-                                        ),
-                                        radius = size.maxDimension * 0.95f
-                                    )
+                    if (isProfileTab) {
+                        val navContext = androidx.compose.ui.platform.LocalContext.current
+                        val navProfileManager = remember(navContext) {
+                            com.moviehub.data.profile.ProfileManager.getInstance(navContext)
+                        }
+                        val navActiveProfile by navProfileManager.activeProfile.collectAsState()
+                        val avatarShape = androidx.compose.foundation.shape.CircleShape
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(avatarShape)
+                                .background(Color.White.copy(alpha = if (isHighlighted) 0.16f else 0.08f))
+                                .border(
+                                    width = if (isHighlighted) 1.5.dp else 1.dp,
+                                    color = Color.White.copy(alpha = if (isHighlighted) 0.85f else 0.35f),
+                                    shape = avatarShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            com.moviehub.ui.profile.ProfileAvatarImage(
+                                avatarId = navActiveProfile.avatarId,
+                                size = 30.dp,
+                                borderColor = Color.Transparent,
+                                borderWidth = 0.dp,
+                                contentDescription = "Profile: ${navActiveProfile.name}"
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(if (isLiquidGlass && style == NavbarStyle.FLOATING) Dimens.spacing24 else 28.dp)
+                                .drawBehind {
+                                    val sAlpha = iconShineAlpha.value
+                                    if (sAlpha > 0.01f) {
+                                        val haloTint = if (isLiquidGlass) Color.White else Color(0xFFB8C6E4)
+                                        drawCircle(
+                                            brush = Brush.radialGradient(
+                                                0.0f to haloTint.copy(alpha = sAlpha),
+                                                0.55f to haloTint.copy(alpha = sAlpha * 0.35f),
+                                                1.0f to Color.Transparent
+                                            ),
+                                            radius = size.maxDimension * 0.95f
+                                        )
+                                    }
                                 }
-                            }
-                            .graphicsLayer {
-                                val pop = iconPopScale.value
-                                scaleX = pop
-                                scaleY = pop
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = tab.iconSet.forState(isHighlighted),
-                            contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier.size(Dimens.iconL)
+                                .graphicsLayer {
+                                    val pop = iconPopScale.value
+                                    scaleX = pop
+                                    scaleY = pop
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = tab.iconSet.forState(isHighlighted),
+                                contentDescription = null,
+                                tint = tint,
+                                modifier = Modifier.size(Dimens.iconL)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(if (isLiquidGlass && style == NavbarStyle.FLOATING) Dimens.spacing2 else Dimens.spacing4))
+
+                        val fontScale = LocalDensity.current.fontScale
+                        val effectiveFontSize = if (fontScale > 1.15f) {
+                            (11f / fontScale.coerceAtMost(1.35f)).sp
+                        } else {
+                            11.sp
+                        }
+
+                        Text(
+                            text = tab.title,
+                            color = tint,
+                            style = AppTypography.labelSmall,
+                            fontSize = effectiveFontSize,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = if (isLiquidGlass && isHighlighted) FontWeight.SemiBold else FontWeight.Medium
                         )
                     }
-
-                    Spacer(modifier = Modifier.height(if (isLiquidGlass && style == NavbarStyle.FLOATING) Dimens.spacing2 else Dimens.spacing4))
-
-                    val fontScale = LocalDensity.current.fontScale
-                    val effectiveFontSize = if (fontScale > 1.15f) {
-                        (11f / fontScale.coerceAtMost(1.35f)).sp
-                    } else {
-                        11.sp
-                    }
-
-                    Text(
-                        text = tab.title,
-                        color = tint,
-                        style = AppTypography.labelSmall,
-                        fontSize = effectiveFontSize,
-                        maxLines = 1,
-                        softWrap = false,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = if (isLiquidGlass && isHighlighted) FontWeight.SemiBold else FontWeight.Medium
-                    )
                 }
             }
         }

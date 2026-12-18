@@ -150,6 +150,8 @@ fun HomeScreen(
         }
     }
     var showDonationDialog by remember { mutableStateOf(false) }
+    var showClearContinueWatchingDialog by remember { mutableStateOf(false) }
+    var isHeaderVisible by remember { mutableStateOf(true) }
 
     // Notify AppLaunchCoordinator when Home catalog data is ready for dynamic early release
     LaunchedEffect(uiState) {
@@ -212,6 +214,27 @@ fun HomeScreen(
         }
     }
     val lazyListState = rememberLazyListState()
+    var prevHeaderScrollIndex by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var prevHeaderScrollOffset by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    LaunchedEffect(lazyListState) {
+        androidx.compose.runtime.snapshotFlow {
+            lazyListState.firstVisibleItemIndex to lazyListState.firstVisibleItemScrollOffset
+        }.collect { (index, offset) ->
+            if (index == 0 && offset < 60) {
+                isHeaderVisible = true
+            } else if (index > prevHeaderScrollIndex) {
+                isHeaderVisible = false
+            } else if (index < prevHeaderScrollIndex) {
+                isHeaderVisible = true
+            } else {
+                val delta = offset - prevHeaderScrollOffset
+                if (delta > 24) isHeaderVisible = false
+                else if (delta < -24) isHeaderVisible = true
+            }
+            prevHeaderScrollIndex = index
+            prevHeaderScrollOffset = offset
+        }
+    }
     val navbarVisible = com.moviehub.ui.navigation.LocalNavbarVisible.current
     val shouldHideHomeNavbar =
         showDonationDialog ||
@@ -623,17 +646,8 @@ fun HomeScreen(
                                                     ) { undo() }
                                                 }
                                             },
-                                            onClearAllWithVisibleIds = { visibleIds ->
-                                                viewModel.requestClearContinueWatchingWithUndo(
-                                                    visibleIdsInOrder = visibleIds,
-                                                    reduceMotion = isReducedMotion
-                                                ) { undo ->
-                                                    snackbarController.show(
-                                                        message = "Cleared Continue Watching",
-                                                        actionLabel = "Undo",
-                                                        durationMillis = 5000L
-                                                    ) { undo() }
-                                                }
+                                            onClearAllWithVisibleIds = { _ ->
+                                                showClearContinueWatchingDialog = true
                                             },
                                             modifier = Modifier.gpuStaggeredEntrance(
                                                 key = "persistent_continue_watching",
@@ -810,6 +824,7 @@ fun HomeScreen(
         ) {
             TopHeaderBar(
                 registry = registry,
+                visible = isHeaderVisible,
                 scrollFraction = { headerScrollFraction },
                 hazeState = if (isPreviewActive) null else homeHazeState,
                 liquidBackdropController = if (isPreviewActive) null else liquidBackdropController
@@ -980,6 +995,40 @@ fun HomeScreen(
                 onDismiss = { showDonationDialog = false }
             )
         }
+    }
+
+    if (showClearContinueWatchingDialog) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showClearContinueWatchingDialog = false },
+            containerColor = Color(0xFF121216),
+            titleContentColor = Color.White,
+            textContentColor = Color.White.copy(alpha = 0.78f),
+            title = {
+                androidx.compose.material3.Text("Clear Continue Watching?")
+            },
+            text = {
+                androidx.compose.material3.Text(
+                    "Remove all items from Continue Watching? Your watch history and library will remain intact."
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        showClearContinueWatchingDialog = false
+                        viewModel.clearAllContinueWatchingConfirmed()
+                    }
+                ) {
+                    androidx.compose.material3.Text("Clear", color = Color(0xFFE50914))
+                }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = { showClearContinueWatchingDialog = false }
+                ) {
+                    androidx.compose.material3.Text("Cancel", color = Color.White.copy(alpha = 0.75f))
+                }
+            }
+        )
     }
 
     val availableUpdate = updateCheckResult as? UpdateCheckResult.UpdateAvailable

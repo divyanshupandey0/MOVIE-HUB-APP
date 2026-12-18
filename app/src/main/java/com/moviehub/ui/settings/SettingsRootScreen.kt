@@ -589,11 +589,29 @@ fun SettingsRootScreen(
                     SettingsSectionHeader(title = SettingsCategory.About.title)
                 }
 
+                item(key = "row_updates") {
+                    Box(
+                        modifier = Modifier.gpuStaggeredEntrance(
+                            key = "row_updates",
+                            index = 6,
+                            revealedKeys = revealedKeys
+                        )
+                    ) {
+                        SettingsHairlineRow(
+                            title = "Application Update",
+                            subtitle = "Check for updates and install the latest version.",
+                            icon = SettingsPage.Updates.icon,
+                            onClick = { onNavigateToPage(SettingsPage.Updates.route) }
+                        )
+                    }
+                    SettingsRowHairline()
+                }
+
                 item(key = "row_about") {
                     Box(
                         modifier = Modifier.gpuStaggeredEntrance(
                             key = "row_about",
-                            index = 6,
+                            index = 7,
                             revealedKeys = revealedKeys
                         )
                     ) {

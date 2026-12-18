@@ -184,6 +184,7 @@ data class PlayerUiState(
     val mediaTitle: String = "",
     val episodeTitle: String? = null,
     val providerName: String = "Universal",
+    val originalLanguage: String? = null,
     val seasonNumber: Int? = null,
     val episodeNumber: Int? = null,
     val isPlaying: Boolean = false,
@@ -3354,14 +3355,17 @@ class PlayerViewModel(
             .setPreferredVideoMimeType(null)
         if (!userDefaultQuality.equals("Auto", ignoreCase = true) && sortPrefHeight > 0) {
             trackParamsBuilder.setMaxVideoSize(1920, sortPrefHeight.coerceAtMost(1080))
-            val prefAudio = userPreferredAudioLanguage
-            if (prefAudio != null) {
-                trackParamsBuilder.setPreferredAudioLanguage(prefAudio)
-            } else {
-                trackParamsBuilder.setPreferredAudioLanguages("hi", "hin")
-            }
         } else {
             trackParamsBuilder.clearVideoSizeConstraints()
+        }
+        if (_uiState.value.selectedSubtitle.id == "off") {
+            trackParamsBuilder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+        }
+        val prefAudio = userPreferredAudioLanguage
+        if (prefAudio != null) {
+            trackParamsBuilder.setPreferredAudioLanguage(prefAudio)
+        } else {
+            trackParamsBuilder.setPreferredAudioLanguages("hi", "hin")
         }
         player.trackSelectionParameters = trackParamsBuilder.build()
 
@@ -3533,7 +3537,7 @@ class PlayerViewModel(
                 if (currentlySelectedIndex != null && !group.isTrackSupported(currentlySelectedIndex) && firstPlayableIndex != null) {
                     val targetOpt = detectedAudio.firstOrNull { it.trackIndex == firstPlayableIndex && it.groupIndex == groupIndex }
                     if (targetOpt != null) {
-                        selectAudioTrack(targetOpt)
+                        selectAudioTrack(targetOpt, isUserInitiated = false)
                     }
                 }
             } else if (group.type == C.TRACK_TYPE_TEXT) {
@@ -3566,7 +3570,7 @@ class PlayerViewModel(
             val preferredTrack = AudioTrackSelectionHelper.pickPreferredAudioTrack(
                 tracks = detectedAudio,
                 userPreferredLanguage = prefLang,
-                originalLanguage = null
+                originalLanguage = _uiState.value.originalLanguage ?: currentOriginalLanguage
             )
 
             val activeSelected = preferredTrack ?: _uiState.value.selectedAudioTrack
@@ -3576,7 +3580,7 @@ class PlayerViewModel(
                 detectedAudio.first()
             }
             if (preferredTrack != null && !effectiveSelected.isAuto) {
-                selectAudioTrack(effectiveSelected)
+                selectAudioTrack(effectiveSelected, isUserInitiated = false)
             }
             _uiState.update {
                 it.copy(
@@ -4661,11 +4665,13 @@ class PlayerViewModel(
         showToast("Audio: $display")
     }
 
-    fun selectAudioTrack(option: AudioTrackOption) {
-        val prefLang = option.language?.takeIf { it.isNotBlank() && it != "und" }
-            ?: option.isoCode.takeIf { it.isNotBlank() && it != "und" && it != "auto" }
-        if (prefLang != null) {
-            userPreferredAudioLanguage = prefLang
+    fun selectAudioTrack(option: AudioTrackOption, isUserInitiated: Boolean = true) {
+        if (isUserInitiated) {
+            val prefLang = option.language?.takeIf { it.isNotBlank() && it != "und" }
+                ?: option.isoCode.takeIf { it.isNotBlank() && it != "und" && it != "auto" }
+            if (prefLang != null) {
+                userPreferredAudioLanguage = prefLang
+            }
         }
         _uiState.update { state ->
             state.copy(

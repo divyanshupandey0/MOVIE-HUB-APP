@@ -371,14 +371,6 @@ fun PlayerTopBar(
                 if (!subtitle.isNullOrBlank() && !metaParts.contains(subtitle)) {
                     metaParts.add(subtitle)
                 }
-                selectedServer?.serverName?.let { sName ->
-                    if (sName.isNotBlank() && !metaParts.contains(sName)) {
-                        metaParts.add(sName)
-                    }
-                }
-                selectedServer?.resolutionLabel?.let { res ->
-                    if (res.isNotBlank()) metaParts.add(res)
-                }
 
                 val subtitleLine = metaParts.joinToString(" — ")
                 if (subtitleLine.isNotBlank()) {

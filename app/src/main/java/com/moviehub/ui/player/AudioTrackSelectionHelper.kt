@@ -20,14 +20,18 @@ object AudioTrackSelectionHelper {
             "ja", "jpn", "japanese" -> "ja"
             "es", "spa", "spanish" -> "es"
             "fr", "fra", "fre", "french" -> "fr"
+            "zh", "zho", "chi", "chinese" -> "zh"
             else -> base
         }
     }
 
-    fun isHindi(language: String?, isoCode: String?, label: String? = null): Boolean {
-        return normalizeIso639(language) == "hi" ||
-            normalizeIso639(isoCode) == "hi" ||
-            (label?.contains("hindi", ignoreCase = true) == true)
+    private val hindiTokenRegex = Regex("""(^|[\s\[\(\-_:/])(hi|hin|hindi|hi-in|hin-in)($|[\s\]\)\-_:/])""", RegexOption.IGNORE_CASE)
+
+    fun isHindi(language: String?, isoCode: String?, label: String? = null, trackId: String? = null): Boolean {
+        if (normalizeIso639(language) == "hi" || normalizeIso639(isoCode) == "hi") return true
+        val lbl = label?.trim().orEmpty()
+        val tid = trackId?.trim().orEmpty()
+        return hindiTokenRegex.containsMatchIn(lbl) || hindiTokenRegex.containsMatchIn(tid)
     }
 
     fun matchesLanguage(track: AudioTrackOption, targetIso: String): Boolean {

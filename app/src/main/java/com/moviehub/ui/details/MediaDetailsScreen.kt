@@ -482,16 +482,9 @@ fun MediaDetailsScreen(
             ) { state ->
             when (state) {
                 is MediaDetailsUiState.Loading -> {
-                    val resolvedLogo = state.logoUrl
-                        ?: initialLogoUrl
-                        ?: com.moviehub.core.util.TmdbBridge.getCachedLogo(
-                            mediaId,
-                            parsedType == MediaType.TV_SERIES || parsedType == MediaType.ANIME
-                        )
-                    MediaDetailsLoadingView(
+                    MediaDetailsInlineSkeleton(
                         title = state.title ?: initialTitle,
                         posterUrl = state.posterUrl ?: initialPosterUrl,
-                        logoUrl = resolvedLogo,
                         screenBg = screenBg,
                         onBack = onBack
                     )
@@ -2162,6 +2155,120 @@ private fun DetailsBackdropHero(
  * Cinematic loading view with content logo (or clean title + calm progress fallback),
  * motion-safe breathing animation, atmospheric backdrop, and escapable back button.
  */
+@Composable
+private fun MediaDetailsInlineSkeleton(
+    title: String?,
+    posterUrl: String?,
+    screenBg: Color,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val cleanTitle = remember(title) { title?.let { sanitizeTitle(it) }.orEmpty() }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(screenBg)
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(340.dp)
+            ) {
+                if (!posterUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(posterUrl)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                0.0f to Color.Black.copy(alpha = 0.35f),
+                                0.65f to screenBg.copy(alpha = 0.65f),
+                                1.0f to screenBg
+                            )
+                        )
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.spacing20),
+                verticalArrangement = Arrangement.spacedBy(Dimens.spacing12)
+            ) {
+                if (cleanTitle.isNotBlank()) {
+                    Text(
+                        text = cleanTitle,
+                        color = Color.White,
+                        style = AppTypography.headlineSmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.55f)
+                            .height(26.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.White.copy(alpha = 0.08f))
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.4f)
+                        .height(14.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Color.White.copy(alpha = 0.06f))
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.White.copy(alpha = 0.12f))
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color.White.copy(alpha = 0.05f))
+                )
+            }
+        }
+
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier
+                .statusBarsPadding()
+                .padding(start = Dimens.spacing12, top = Dimens.spacing8)
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.45f))
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Back",
+                tint = Color.White
+            )
+        }
+    }
+}
+
 @Composable
 private fun MediaDetailsLoadingView(
     title: String?,
